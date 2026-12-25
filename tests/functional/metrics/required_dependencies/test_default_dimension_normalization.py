@@ -9,6 +9,7 @@ import pytest
 from aws_lambda_powertools.metrics import Metrics
 from aws_lambda_powertools.metrics.provider.cloudwatch_emf.cloudwatch import AmazonCloudWatchEMFProvider
 from aws_lambda_powertools.metrics.provider.cloudwatch_emf.constants import MAX_DIMENSIONS
+from aws_lambda_powertools.warnings import PowertoolsUserWarning
 from tests.functional.metrics.required_dependencies.test_metrics_provider import FakeMetricsProvider
 
 
@@ -153,3 +154,42 @@ def test_metrics_public_state_attributes_remain_writable(namespace):
 
         assert getattr(metrics, attribute) is replacement
         assert getattr(metrics.provider, attribute) is provider_state
+
+
+@pytest.mark.parametrize("value", [2, False, 1.5, None])
+def test_add_dimensions_emits_default_dimensions_as_strings(capsys, namespace, metric, value):
+    # GIVEN a default dimension that is not a string
+    metrics = Metrics(namespace=namespace)
+    metrics.set_default_dimensions(version=value)
+
+    # WHEN another dimension set is added
+    metrics.add_dimensions(region="eu-west-1")
+    metrics.add_metric(**metric)
+    metrics.flush_metrics()
+
+    # THEN the default dimension is emitted as a string in both sets
+    output = json.loads(capsys.readouterr().out)
+    assert output["version"] == str(value)
+    assert output["_aws"]["CloudWatchMetrics"][0]["Dimensions"] == [["version"], ["version", "region"]]
+
+
+def test_add_dimensions_skips_empty_default_dimensions(capsys, namespace, metric):
+    # GIVEN an empty default dimension, which was already reported with a warning
+    metrics = Metrics(namespace=namespace)
+    with pytest.warns(PowertoolsUserWarning, match="tenant"):
+        metrics.set_default_dimensions(environment="test", tenant=" ")
+
+    # WHEN another dimension set is added
+    with warnings.catch_warnings(record=True) as records:
+        warnings.simplefilter("always")
+        metrics.add_dimensions(region="eu-west-1")
+    metrics.add_metric(**metric)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        metrics.flush_metrics()
+
+    # THEN the empty dimension is not emitted and there is no second warning
+    assert not records
+    output = json.loads(capsys.readouterr().out)
+    assert "tenant" not in output
+    assert output["_aws"]["CloudWatchMetrics"][0]["Dimensions"] == [["environment"], ["environment", "region"]]
