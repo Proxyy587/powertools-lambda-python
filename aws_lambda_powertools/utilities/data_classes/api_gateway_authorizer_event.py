@@ -293,7 +293,7 @@ class APIGatewayAuthorizerEventV2(DictWrapper):
     @property
     def cookies(self) -> list[str]:
         """Cookies"""
-        return self["cookies"]
+        return self.get("cookies") or []
 
     @property
     def headers(self) -> dict[str, str]:
@@ -302,7 +302,7 @@ class APIGatewayAuthorizerEventV2(DictWrapper):
 
     @property
     def query_string_parameters(self) -> dict[str, str]:
-        return self["queryStringParameters"]
+        return self.get("queryStringParameters") or {}
 
     @property
     def request_context(self) -> BaseRequestContextV2:

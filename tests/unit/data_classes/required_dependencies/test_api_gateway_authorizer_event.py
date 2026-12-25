@@ -71,6 +71,8 @@ def test_api_gateway_authorizer_v2():
     # Check for optionals
     event_optionals = APIGatewayAuthorizerEventV2({"requestContext": {}})
     assert event_optionals.identity_source == []
+    assert event_optionals.cookies == []
+    assert event_optionals.query_string_parameters == {}
     assert event_optionals.request_context.authentication is None
     assert event_optionals.path_parameters == {}
     assert event_optionals.stage_variables == {}
